@@ -96,6 +96,12 @@ public partial class MeasurementViewModel : ViewModelBase
 
     private List<TestSample> _currentSamples = new();
 
+    // Firmware sends one packet every 200 ms (UPDATE_MS)
+    private const double NominalSampleIntervalMs = 200;
+    private const long MaxTimestampGapMs = 3_600_000;
+    private long _lastSampleTimestamp;
+    private double _elapsedMs;
+
     public Patient? CurrentPatient => _mainViewModel.SelectedPatient;
     public MainViewModel MainContext => _mainViewModel;
 
@@ -263,10 +269,13 @@ public partial class MeasurementViewModel : ViewModelBase
         // Record Data
         if (IsMeasuring)
         {
+            _elapsedMs = NextElapsedMs(data.Timestamp);
+            _lastSampleTimestamp = data.Timestamp;
+
             _currentSamples.Add(new TestSample
             {
                 Index = _currentSamples.Count,
-                TimestampMs = _currentSamples.Count * 20, // Approx 50Hz = 20ms
+                TimestampMs = _elapsedMs,
                 X = data.X,
                 Y = data.Y,
                 Force1 = data.Force1,
@@ -275,6 +284,18 @@ public partial class MeasurementViewModel : ViewModelBase
                 Force4 = data.Force4
             });
         }
+    }
+
+    // Time since the first sample, taken from the device clock ("ts", in ms).
+    // "ts" can jump when the device reboots, millis() wraps or the source changes;
+    // use the nominal interval for that step.
+    private double NextElapsedMs(long timestamp)
+    {
+        if (_currentSamples.Count == 0) return 0;
+
+        long delta = timestamp - _lastSampleTimestamp;
+        bool isValid = delta > 0 && delta <= MaxTimestampGapMs;
+        return _elapsedMs + (isValid ? delta : NominalSampleIntervalMs);
     }
 
     [RelayCommand]
@@ -301,8 +322,9 @@ public partial class MeasurementViewModel : ViewModelBase
              return;
         }
 
-        IsMeasuring = true;
+        // Clear before recording starts: samples arrive on the reader thread
         _currentSamples.Clear();
+        IsMeasuring = true;
         
         // Notify View to clear graph
         UpdateGraphAction?.Invoke(null!); 
