@@ -1,12 +1,16 @@
 # Dự án: Hệ Thống Đo Lực Cân Bằng (NewBalanceApp)
 
-Dự án này là một hệ thống IoT kết hợp ứng dụng Desktop (App) để đo đạc và phân tích tâm áp lực (Center of Pressure - COP) của người dùng hoặc bệnh nhân, dùng trong y tế hoặc thể thao. Hệ thống bao gồm phần cứng (ESP32 + 4 cảm biến loadcell HX711) và phần mềm C# (Avalonia UI).
+Dự án này là một hệ thống IoT kết hợp ứng dụng Desktop (App) để đo đạc và phân tích tâm áp lực (Center of Pressure - COP) của người dùng hoặc bệnh nhân, dùng trong y tế hoặc thể thao. Hệ thống bao gồm phần cứng (ESP32 hoặc STM32 + 4 cảm biến loadcell HX711) và phần mềm C# (Avalonia UI).
 
 ## 1. Kiến Trúc Hệ Thống (Architecture)
 
 Hệ thống được chia thành 2 phần chính:
 
-### Một. Phần cứng (Firmware) - Nằm trong thư mục `arduino/`
+### Một. Phần cứng (Firmware) - Nằm trong thư mục `arduino/` (ESP32) và `stm32/` (STM32)
+
+Repo có hai bản firmware. Bản ESP32 trong `arduino/` vẫn được giữ lại, bản STM32 trong `stm32/` được chuyển từ bản ESP32.
+
+**Bản ESP32 (`arduino/`)**
 - **Vi điều khiển**: ESP32 (Hỗ trợ Dual-Core và Bluetooth/WiFi).
 - **Cảm biến**: 4 module HX711 kết nối với 4 Loadcell đặt ở 4 góc của bàn cân.
 - **Mã nguồn chính**: `arduino.ino`
@@ -19,6 +23,14 @@ Hệ thống được chia thành 2 phần chính:
     - **Bluetooth Serial**: Tên thiết bị `ESP32_Can_Bang`.
     - **WiFi (Chế độ STA - kết nối router)**: Mở TCP Server cổng `8888`, hỗ trợ mDNS với tên `esp32-balance.local`.
   - Có tích hợp Watchdog (`esp_task_wdt`) để tự động khởi động lại nếu bị treo.
+
+**Bản STM32 (`stm32/`)**
+- **Board**: `nucleo_f103rb`, build bằng PlatformIO + framework Arduino (STM32duino).
+- **Mã nguồn chính**: `stm32/src/main.cpp`
+- **Hoạt động**: Giữ nguyên cách tính lực, COP và định dạng JSON (200ms/dòng) của bản ESP32. Dùng Watchdog IWDG.
+- **Kết nối**: Chỉ qua **USB Serial** (cổng COM của ST-Link, 115200 baud). **Không có WiFi/Bluetooth.**
+- **Trạng thái**: Đã build thành công, chưa chạy thử trên board thật. `SIMULATE` mặc định là `true`.
+- Chi tiết đấu dây và cách nạp: xem [stm32/README.md](stm32/README.md).
 
 ### Hai. Phần mềm Desktop (App) - Nằm trong thư mục `BalanceApp/`
 - **Framework**: .NET 9.0 + Avalonia UI (Cross-platform GUI).
@@ -35,9 +47,15 @@ Hệ thống được chia thành 2 phần chính:
 ## 2. Cấu trúc Thư Mục (Directory Structure)
 
 ```text
-d:\Code\NewBalanceApp\
+Balance/
 ├── arduino/
 │   └── arduino.ino          // Firmware cho ESP32 (Mở bằng Arduino IDE)
+├── stm32/                   // Firmware cho STM32 Nucleo F103RB (PlatformIO)
+│   ├── platformio.ini       // Cấu hình build
+│   ├── src/main.cpp         // Mã nguồn firmware
+│   └── README.md            // Đấu dây, nạp, hiệu chuẩn, xử lý sự cố
+├── tools/
+│   └── fake_sensor.py       // TCP server giả lập cảm biến để test app
 ├── database_creation.sql    // Script SQL thô tạo database (Tham khảo)
 ├── BalanceApp/              // Mã nguồn C# Avalonia UI App
 │   ├── Assets/              // Hình ảnh, icon (logo, v.v..)
@@ -49,7 +67,7 @@ d:\Code\NewBalanceApp\
 │   │   ├── TestSessionService.cs     // Thao tác DB để lưu lịch sử Đo
 │   │   └── Sensor/
 │   │       ├── ISensorService.cs     // Interface quy chuẩn cảm biến
-│   │       └── SerialSensorService.cs // Code đọc Serial COM (JSON) từ ESP
+│   │       └── SerialSensorService.cs // Code đọc Serial COM (JSON) từ ESP32/STM32
 │   ├── ViewModels/          // Chứa Logic cho giao diện (MVVM)
 │   │   ├── MainViewModel.cs          // Điều hướng chính
 │   │   └── MeasurementViewModel.cs   // Điều khiển đo đạc, start/stop, dữ liệu biểu đồ
@@ -66,7 +84,7 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
 1. **Users**: Lưu thông tin bác sĩ / người quản trị (Đăng nhập).
 2. **Patients**: Lưu thông tin người dùng / bệnh nhân (Mã y tế, Tên, Tuổi, Cân nặng...).
 3. **TestSessions**: Ghi nhận một "phiên đo" (Thời gian đo, thuộc bệnh nhân nào, giá trị X/Y trung bình, ghi chú).
-4. **TestSamples**: Chi tiết từng điểm lấy mẫu trong lúc đo đạc (~20ms-50ms sinh ra 1 row) của một `TestSession`. Chứa lực `F1, F2, F3, F4` và tung độ/hoành độ `X, Y`.
+4. **TestSamples**: Chi tiết từng điểm lấy mẫu trong lúc đo đạc (khoảng 200ms mỗi mẫu, theo chu kỳ gửi của firmware) của một `TestSession`. Chứa lực `F1, F2, F3, F4` và tung độ/hoành độ `X, Y`.
 
 ---
 
@@ -92,9 +110,34 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
    ```
 4. Database sẽ tự động sinh file `balance_app.db` ở thư mục chạy (nhờ `DataSeeder.cs` và `EnsureCreated`).
 
+### 4.3. Đối với phần cứng (STM32)
+1. Cài đặt **PlatformIO**.
+2. Mở terminal tại thư mục `stm32/`:
+   ```bash
+   pio run
+   pio run -t upload
+   ```
+3. Trong app, chọn **Kênh Kết Nối** là **Bluetooth**, bấm nút bánh răng, chọn cổng COM của ST-Link rồi bấm **Nối BT**. Board không có Bluetooth, nhưng chế độ này thực chất mở cổng COM nên dùng cho kết nối USB Serial.
+4. Đấu dây, chế độ `SIMULATE` và xử lý sự cố: xem [stm32/README.md](stm32/README.md).
+
+### 4.4. Test app khi chưa có phần cứng (server giả)
+1. Yêu cầu Python 3. Mở terminal tại thư mục gốc của repo:
+   ```bash
+   python tools/fake_sensor.py
+   ```
+   Server lắng nghe `127.0.0.1:8888` và gửi JSON mỗi 200ms. Bấm `Ctrl+C` để dừng.
+2. Trong app, chọn **Kênh Kết Nối** là **WiFi**, bấm nút bánh răng, đặt Host là `127.0.0.1`, Port là `8888`, rồi bấm **Nối WiFi**.
+3. Lần đầu không dùng **Tự Động Quét & Kết Nối**, vì nút này dùng host mặc định `esp32-balance.local` chứ không đọc ô Host.
+
 ---
 
 ## 5. Bàn giao thao tác cho người tiếp theo (Next Steps)
+
+**Đã xong:**
+- Thời gian mẫu (`TimestampMs`) được tính theo trường `ts` trong JSON thay vì giả định 20ms mỗi mẫu.
+- `WifiSensorService.cs` phát hiện khi server đóng kết nối, dừng vòng đọc và báo "Mất kết nối".
+
+**Còn lại:**
 
 1. **Hiệu chuẩn cảm biến (Calibration)**:
    Hiện tại, biến `scaleFactor` đang được hardcode trong `arduino.ino` ở Dòng 27 (`46720.0 / 9.81` ...). Người được bàn giao cần làm một hệ thống/menu trên app hoặc tool rời để hiệu chuẩn lại 4 góc tải khi đổi Loadcell mới rồi nạp xuống ESP bảo lưu vào EEPROM (hoặc Preferences). 
