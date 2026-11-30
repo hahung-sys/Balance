@@ -5,9 +5,20 @@
 #include <string.h>
 #include "board.h"
 #include "cop.h"
+#include "dwt_delay.h"
+#include "hx711.h"
 
 static UART_HandleTypeDef huart;
 static IWDG_HandleTypeDef hiwdg;
+
+static HX711_t hx[4] = {
+    { HX_PORT, HX1_DT_PIN, HX_PORT, HX1_SCK_PIN, HX1_SCALE, 0 },
+    { HX_PORT, HX2_DT_PIN, HX_PORT, HX2_SCK_PIN, HX2_SCALE, 0 },
+    { HX_PORT, HX3_DT_PIN, HX_PORT, HX3_SCK_PIN, HX3_SCALE, 0 },
+    { HX_PORT, HX4_DT_PIN, HX_PORT, HX4_SCK_PIN, HX4_SCALE, 0 },
+};
+static float    last_force[4];
+static uint32_t last_sample_tick[4];
 
 static void Error_Handler(void)
 {
@@ -110,6 +121,41 @@ static float Simulated_Force(void)
     return (float)(10U + state % 90U);
 }
 
+static void Sensors_Init(void)
+{
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+    DWT_Delay_Init();
+
+    for (int i = 0; i < 4; i++) {
+        HX711_Init(&hx[i]);
+    }
+    HAL_Delay(HX_POWERUP_MS);
+
+    for (int i = 0; i < 4; i++) {
+        if (HX711_Tare(&hx[i], HX_TARE_SAMPLES, HX_READY_MS) != HAL_OK) {
+            char msg[40];
+            snprintf(msg, sizeof(msg), "HX711 #%d: tare failed\r\n", i + 1);
+            UART_Print(msg);
+        }
+        HAL_IWDG_Refresh(&hiwdg);   // mỗi kênh tare khoảng 1 s
+    }
+}
+
+// Kênh chưa có mẫu mới giữ giá trị trước; quá HX_STALE_MS thì về 0.
+static float Sensor_Force(int i, uint32_t now)
+{
+    int32_t raw;
+
+    if (HX711_IsReady(&hx[i]) && HX711_Read(&hx[i], &raw, 0) == HAL_OK) {
+        float force = HX711_ToForce(&hx[i], raw);
+        last_force[i] = (force < 0.0f) ? 0.0f : force;
+        last_sample_tick[i] = now;
+    } else if (now - last_sample_tick[i] > HX_STALE_MS) {
+        last_force[i] = 0.0f;
+    }
+    return last_force[i];
+}
+
 int main(void)
 {
     HAL_Init();
@@ -119,6 +165,9 @@ int main(void)
     UART_Print("\n--- BALANCE SYSTEM STARTING ---\r\n");
     Watchdog_Init();
 
+    if (!SIMULATE) {
+        Sensors_Init();
+    }
     UART_Print("--- SYSTEM READY ---\r\n");
 
     uint32_t last_update = 0;
@@ -134,7 +183,7 @@ int main(void)
 
         float f[4];
         for (int i = 0; i < 4; i++) {
-            f[i] = Simulated_Force();
+            f[i] = SIMULATE ? Simulated_Force() : Sensor_Force(i, now);
         }
 
         float sum, x_cm, y_cm;
