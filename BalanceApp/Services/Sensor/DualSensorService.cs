@@ -81,7 +81,7 @@ public class DualSensorService : ISensorService
         {
             ConnectionChannelMode.Wifi => WifiStatus,
             ConnectionChannelMode.Bluetooth => BluetoothStatus,
-            ConnectionChannelMode.Both => $"WiFi: {WifiStatus} | BT: {BluetoothStatus}",
+            ConnectionChannelMode.Both => $"TCP: {WifiStatus} | COM: {BluetoothStatus}",
             _ => "Chưa kết nối"
         };
         StatusChanged?.Invoke(statusText);

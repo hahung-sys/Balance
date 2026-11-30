@@ -27,11 +27,11 @@ public partial class MeasurementViewModel : ViewModelBase
     [ObservableProperty]
     private string _connectionStatus = "Chưa kết nối";
 
-    // 0: WiFi, 1: Bluetooth, 2: Cả hai
+    // 0: TCP (giả lập), 1: Serial (COM), 2: Cả hai
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWifiModeActive))]
     [NotifyPropertyChangedFor(nameof(IsBluetoothModeActive))]
-    private int _selectedModeIndex = 0; // Mặc định là WiFi
+    private int _selectedModeIndex = 0; // Mặc định là TCP (giả lập)
 
     public bool IsWifiModeActive => SelectedModeIndex == 0 || SelectedModeIndex == 2;
     public bool IsBluetoothModeActive => SelectedModeIndex == 1 || SelectedModeIndex == 2;
@@ -51,9 +51,9 @@ public partial class MeasurementViewModel : ViewModelBase
         UpdateConnectionFlags();
     }
 
-    // WiFi settings & status
+    // TCP settings & status
     [ObservableProperty]
-    private string _wifiHost = "esp32-balance.local";
+    private string _wifiHost = "127.0.0.1";
 
     [ObservableProperty]
     private int _wifiPort = 8888;
@@ -64,7 +64,7 @@ public partial class MeasurementViewModel : ViewModelBase
     [ObservableProperty]
     private string _wifiStatus = "Chưa kết nối";
 
-    // Bluetooth settings & status
+    // Serial (COM) settings & status
     [ObservableProperty]
     private ObservableCollection<string> _availablePorts = new();
 
@@ -85,8 +85,8 @@ public partial class MeasurementViewModel : ViewModelBase
     private bool _isMeasuring;
 
     public string ConnectionButtonText => IsConnected ? "Ngắt Kết Nối" : "Kết Nối";
-    public string WifiButtonText => IsWifiConnected ? "Ngắt WiFi" : "Nối WiFi";
-    public string BluetoothButtonText => IsBluetoothConnected ? "Ngắt BT" : "Nối BT";
+    public string WifiButtonText => IsWifiConnected ? "Ngắt TCP" : "Nối TCP";
+    public string BluetoothButtonText => IsBluetoothConnected ? "Ngắt COM" : "Nối COM";
     
     [ObservableProperty]
     private string _actionButtonText = "BẮT ĐẦU ĐO";
@@ -146,6 +146,12 @@ public partial class MeasurementViewModel : ViewModelBase
     [RelayCommand]
     private async Task ScanDevices()
     {
+        if (DualService != null)
+        {
+            DualService.WifiService.Host = WifiHost;
+            DualService.WifiService.Port = WifiPort;
+        }
+
         await _sensorService.ScanAndConnectAsync();
         UpdateConnectionFlags();
     }

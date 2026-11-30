@@ -1,8 +1,8 @@
 """Giả lập bàn cân bằng: TCP server gửi JSON mỗi 200 ms cho BalanceApp.
 
 Chạy:     python tools/fake_sensor.py
-Trong app: chọn chế độ WiFi, bấm bánh răng, đặt Host = 127.0.0.1, Port = 8888,
-           rồi bấm "Nối WiFi".
+Trong app: chọn kênh TCP (giả lập), bấm bánh răng, đặt Host = 127.0.0.1, Port = 8888,
+           rồi bấm "Nối TCP".
 Dừng:     Ctrl+C
 """
 

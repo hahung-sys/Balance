@@ -167,7 +167,7 @@ public class SerialSensorService : ISensorService
                 if (!string.IsNullOrEmpty(line) && line.Contains("\"ts\":"))
                 {
                     // FOUND IT!
-                    StatusChanged?.Invoke($"Đã tìm thấy ESP32 tại {port}");
+                    StatusChanged?.Invoke($"Đã tìm thấy thiết bị tại {port}");
                     
                     _keepReading = true;
                     _readThread = new Thread(ReadPort);

@@ -187,16 +187,16 @@ Ví dụ tính tay: F1=10, F2=20, F3=30, F4=40 → sum=100, x=4.55, y=−9.10.
 
 ## 7. Kết nối với BalanceApp
 
-Firmware này không có WiFi/Bluetooth. Trong app, chế độ **Bluetooth** thực chất mở một cổng COM
-ở 115200 baud, nên dùng được với ST-Link (theo `SerialSensorService.cs` và `MeasurementView.axaml`).
+Firmware này không có WiFi/Bluetooth. Trong app, chế độ **Serial (COM)** mở một cổng COM
+ở 115200 baud, dùng cho ST-Link (theo `SerialSensorService.cs` và `MeasurementView.axaml`).
 
 1. Cắm Nucleo qua USB, đóng mọi chương trình đang mở cổng COM.
 2. Tìm số COM: nhấn `Win + X` → **Device Manager** → **Ports (COM & LPT)**. Tìm mục có chữ ST-Link
    (tên thường gặp: `STMicroelectronics STLink Virtual COM Port (COMx)`; tên trên máy bạn **chưa xác nhận**).
    Không chắc thì rút ra cắm lại, xem mục nào mất rồi hiện lại.
-3. Trong app: **Kênh Kết Nối** → **Bluetooth**.
-4. Bấm nút bánh răng → phần Bluetooth: bấm nút làm mới, chọn đúng cổng COM.
-5. Bấm **Nối BT**.
+3. Trong app: **Kênh Kết Nối** → **Serial (COM)**.
+4. Bấm nút bánh răng → phần Serial (COM): bấm nút làm mới, chọn đúng cổng COM.
+5. Bấm **Nối COM**.
 
 Ở chế độ này, nút **Tự Động Quét & Kết Nối** cũng dò các cổng COM.
 
@@ -240,7 +240,7 @@ Kết nối app với board thật: **chưa xác nhận**.
 |---|---|---|
 | Không thấy cổng COM | Cáp USB chỉ sạc, thiếu driver ST-Link | Đổi cáp/cổng USB; xem Device Manager có thiết bị lỗi không; cài driver ST-Link của ST |
 | Có COM nhưng không mở được | Chương trình khác đang giữ cổng | Đóng `pio device monitor`, app khác |
-| App không nhận dữ liệu | Sai cổng COM hoặc chọn nhầm kênh WiFi | Chạy `pio device monitor` xem có JSON; đóng monitor rồi nối lại app ở kênh Bluetooth |
+| App không nhận dữ liệu | Sai cổng COM hoặc chọn nhầm kênh TCP | Chạy `pio device monitor` xem có JSON; đóng monitor rồi nối lại app ở kênh Serial (COM) |
 | Monitor ra ký tự lạ | Sai baudrate | Đặt 115200 |
 | Không có JSON nào | Chưa nạp được firmware, hoặc treo khi khởi động | Nhấn RESET, tìm dòng `STARTING` và `READY` |
 | `STARTING` lặp lại liên tục | Board bị reset lặp; có thể do IWDG, ví dụ HX711 ngừng trả lời giữa lúc tare | Đặt `SIMULATE true`: hết lặp thì kiểm tra dây/nguồn HX711 |

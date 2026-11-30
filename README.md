@@ -27,7 +27,7 @@ Hệ thống được chia thành 2 phần chính:
 - **Thư viện vẽ đồ thị**: `ScottPlot` (vẽ biểu đồ tâm áp lực COP theo thời gian thực).
 - **Database**: SQLite qua `Microsoft.EntityFrameworkCore` (EF Core).
 - **Hoạt động**:
-  - **Kết nối đa kênh**: `DualSensorService.cs` quản lý linh hoạt giữa `WifiSensorService.cs` (kết nối TCP Socket, dùng với `tools/fake_sensor.py`) và `SerialSensorService.cs` (kết nối COM Port). Hỗ trợ chọn chế độ **WiFi**, **Bluetooth**, hoặc **chạy đồng thời cả 2 kênh (Dual-link)** kèm cơ chế khử trùng lặp dữ liệu theo timestamp.
+  - **Kết nối đa kênh**: `DualSensorService.cs` quản lý linh hoạt giữa `WifiSensorService.cs` (kết nối TCP Socket, dùng với `tools/fake_sensor.py`) và `SerialSensorService.cs` (kết nối COM Port). Hỗ trợ chọn chế độ **TCP (giả lập)**, **Serial (COM)**, hoặc **chạy đồng thời cả 2 kênh (Dual-link)** kèm cơ chế khử trùng lặp dữ liệu theo timestamp.
   - **Xử lý luồng dữ liệu (Real-time)**: Dữ liệu bay vào được đẩy lên `MeasurementViewModel.cs`, từ đó kích hoạt view (`MeasurementView.axaml.cs`) thông qua `UpdateGraphAction` để vẽ quỹ đạo điểm COP dời đổi trên biểu đồ ScottPlot dạng Scatter.
   - **Lưu trữ**: Khi bấm "BẮT ĐẦU ĐO", app bắt đầu đệm dữ liệu vào RAM. Khi bấm "DỪNG ĐO", app dùng `TestSessionService.cs` gom các mẫu đo lại và chèn vào Database (vào bảng `TestSessions` và `TestSamples`).
 
@@ -84,7 +84,7 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
    pio run
    pio run -t upload
    ```
-3. Trong app, chọn **Kênh Kết Nối** là **Bluetooth**, bấm nút bánh răng, chọn cổng COM của ST-Link rồi bấm **Nối BT**. Board không có Bluetooth, nhưng chế độ này thực chất mở cổng COM nên dùng cho kết nối USB Serial.
+3. Trong app, chọn **Kênh Kết Nối** là **Serial (COM)**, bấm nút bánh răng, chọn cổng COM của ST-Link rồi bấm **Nối COM**.
 4. Đấu dây, chế độ `SIMULATE` và xử lý sự cố: xem [stm32/README.md](stm32/README.md).
 
 ### 4.2. Đối với phần mềm (Balance App)
@@ -104,8 +104,8 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
    python tools/fake_sensor.py
    ```
    Server lắng nghe `127.0.0.1:8888` và gửi JSON mỗi 200ms. Bấm `Ctrl+C` để dừng.
-2. Trong app, chọn **Kênh Kết Nối** là **WiFi**, bấm nút bánh răng, đặt Host là `127.0.0.1`, Port là `8888`, rồi bấm **Nối WiFi**.
-3. Lần đầu không dùng **Tự Động Quét & Kết Nối**, vì nút này dùng host mặc định trong code chứ không đọc ô Host.
+2. Trong app, chọn **Kênh Kết Nối** là **TCP (giả lập)** (mặc định), bấm nút bánh răng, để Host là `127.0.0.1`, Port là `8888`, rồi bấm **Nối TCP**.
+3. Nút **Tự Động Quét & Kết Nối** dùng Host và Port trong hai ô này. Khi mở, app cũng tự thử kết nối một lần ở kênh mặc định.
 
 ---
 
