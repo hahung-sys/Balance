@@ -11,8 +11,6 @@ public class WifiSensorService : ISensorService
 {
     private TcpClient? _tcpClient;
     private StreamReader? _reader;
-    private Thread? _readThread;
-    private bool _keepReading;
 
     public event Action<SensorData>? DataReceived;
     public event Action<string>? StatusChanged;
@@ -70,14 +68,14 @@ public class WifiSensorService : ISensorService
                 }
 
                 await connectTask;
+                var reader = new StreamReader(client.GetStream());
                 _tcpClient = client;
-                _reader = new StreamReader(_tcpClient.GetStream());
-                _keepReading = true;
+                _reader = reader;
 
-                _readThread = new Thread(ReadStream) { IsBackground = true };
-                _readThread.Start();
-
+                // Report before reading, so a later "Mất kết nối" is never overwritten
                 StatusChanged?.Invoke($"[WiFi] Đã kết nối ({Host}:{Port})");
+
+                new Thread(() => ReadStream(client, reader)) { IsBackground = true }.Start();
             }
             catch (Exception ex)
             {
@@ -89,13 +87,16 @@ public class WifiSensorService : ISensorService
 
     public void Disconnect()
     {
-        _keepReading = false;
+        CloseConnection();
+        StatusChanged?.Invoke("[WiFi] Đã ngắt kết nối");
+    }
+
+    private void CloseConnection()
+    {
         try { _reader?.Dispose(); } catch { }
         try { _tcpClient?.Close(); _tcpClient?.Dispose(); } catch { }
         _reader = null;
         _tcpClient = null;
-
-        StatusChanged?.Invoke("[WiFi] Đã ngắt kết nối");
     }
 
     public async Task<bool> ScanAndConnectAsync()
@@ -122,13 +123,14 @@ public class WifiSensorService : ISensorService
     public void StartReading() { }
     public void StopReading() { Disconnect(); }
 
-    private void ReadStream()
+    private void ReadStream(TcpClient client, StreamReader reader)
     {
-        while (_keepReading && _tcpClient != null && _tcpClient.Connected)
+        while (ReferenceEquals(_tcpClient, client))
         {
             try
             {
-                string? line = _reader?.ReadLine();
+                string? line = reader.ReadLine();
+                if (line == null) break; // End of stream: server closed the connection
                 if (string.IsNullOrWhiteSpace(line)) continue;
 
                 ParseLine(line);
@@ -139,10 +141,12 @@ public class WifiSensorService : ISensorService
             }
         }
 
-        if (_keepReading)
+        // Still the current connection => not closed by Disconnect() or a newer Connect().
+        // Close first so listeners see IsConnected == false.
+        if (ReferenceEquals(_tcpClient, client))
         {
+            CloseConnection();
             StatusChanged?.Invoke("[WiFi] Mất kết nối");
-            Disconnect();
         }
     }
 
