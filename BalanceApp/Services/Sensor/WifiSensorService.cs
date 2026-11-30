@@ -79,8 +79,8 @@ public class WifiSensorService : ISensorService
             }
             catch (Exception ex)
             {
+                CloseConnection();
                 StatusChanged?.Invoke($"[TCP] Lỗi kết nối: {ex.Message}");
-                Disconnect();
             }
         });
     }
@@ -109,6 +109,7 @@ public class WifiSensorService : ISensorService
             var timeoutTask = Task.Delay(3000);
             if (await Task.WhenAny(connectTask, timeoutTask) == connectTask)
             {
+                await connectTask; // Throws if the connection was refused
                 testClient.Close();
                 Connect(Host, Port);
                 return true;
