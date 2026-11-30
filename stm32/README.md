@@ -18,15 +18,14 @@ JSON qua Serial USB mỗi 200 ms.
 | Thư viện | `bogde/HX711@^0.7.5` |
 | Cờ build | `-Wl,-u,_printf_float` (để `snprintf` in được `%f`) |
 
-Khác với `arduino/arduino.ino` (ESP32):
+Các đặc điểm chính (`src/main.cpp`):
 
-| | ESP32 | STM32 |
-|---|---|---|
-| Kênh gửi dữ liệu | USB Serial, Bluetooth, WiFi TCP | Chỉ Serial qua ST-Link |
-| mDNS | Có | Bỏ |
-| Watchdog | `esp_task_wdt`, 10 s | IWDG (`IWatchdog`), 10 s danh định, thực tế khoảng 6.7–13.3 s (theo comment trong code) |
-| `SIMULATE` mặc định | `false` | `true` |
-| Chờ trước khi tare | Không chờ riêng | `HX_POWERUP_MS` = 1000 ms |
+| Mục | Giá trị |
+|---|---|
+| Kênh gửi dữ liệu | Serial qua ST-Link, không có WiFi/Bluetooth |
+| Watchdog | IWDG (`IWatchdog`), 10 s danh định, thực tế khoảng 6.7–13.3 s (theo comment trong code) |
+| `SIMULATE` mặc định | `true` |
+| Chờ trước khi tare | `HX_POWERUP_MS` = 1000 ms |
 
 ## 2. Bảng chân
 
@@ -199,8 +198,7 @@ Firmware này không có WiFi/Bluetooth. Trong app, chế độ **Bluetooth** th
 4. Bấm nút bánh răng → phần Bluetooth: bấm nút làm mới, chọn đúng cổng COM.
 5. Bấm **Nối BT**.
 
-Nút **Tự Động Quét & Kết Nối** cũng dò các cổng COM; nếu tìm thấy, app ghi "Đã tìm thấy ESP32"
-dù thiết bị là STM32.
+Ở chế độ này, nút **Tự Động Quét & Kết Nối** cũng dò các cổng COM.
 
 Kết nối app với board thật: **chưa xác nhận**.
 
@@ -216,7 +214,7 @@ Kết nối app với board thật: **chưa xác nhận**.
 | F4 | `46700.0 / 9.81` | 4760.45 |
 
 - Cách chia cho 9.81 gợi ý đơn vị là Newton, nhưng code không ghi đơn vị: **chưa xác nhận**.
-- Các giá trị được giữ nguyên từ bản ESP32. Có đúng với loadcell đang lắp hay không: **chưa xác nhận**.
+- Các giá trị này có đúng với loadcell đang lắp hay không: **chưa xác nhận**.
 
 **Kiểm tra bằng vật có khối lượng biết trước** (`SIMULATE false`):
 
