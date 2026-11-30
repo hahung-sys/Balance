@@ -1,5 +1,5 @@
 // Firmware hệ thống đo lực cân bằng cho STM32 Nucleo F103RB (STM32duino).
-// Chuyển từ arduino/arduino.ino (ESP32); bỏ WiFi, mDNS, Bluetooth.
+// Đọc 4 HX711, tính COP và gửi JSON qua Serial (ST-Link).
 
 #include <Arduino.h>
 #include <IWatchdog.h>
@@ -106,9 +106,8 @@ void setup() {
     IWatchdog.begin(WDT_TIMEOUT_US);
 
     if (!SIMULATE) {
-        // HX711 cần ~400 ms ổn định sau khi có nguồn. Bản ESP32 có thời gian chờ
-        // WiFi che mất việc này; ở đây phải chờ, nếu không safeInit() (200 ms)
-        // có thể bỏ qua tare của cảm biến đầu tiên.
+        // HX711 cần ~400 ms ổn định sau khi có nguồn, trong khi safeInit() chỉ chờ
+        // 200 ms. Không chờ ở đây thì tare của cảm biến đầu tiên có thể bị bỏ qua.
         delay(HX_POWERUP_MS);
 
         safeInit(hx1, HX_DT1, HX_SCK1, scaleFactor[0]);

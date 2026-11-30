@@ -18,7 +18,7 @@ public class WifiSensorService : ISensorService
     public bool IsConnected => _tcpClient != null && _tcpClient.Connected;
     public bool IsSimulationMode { get; private set; }
 
-    public string Host { get; set; } = "esp32-balance.local";
+    public string Host { get; set; } = "127.0.0.1";
     public int Port { get; set; } = 8888;
 
     public void ToggleSimulation(bool enable)
@@ -28,7 +28,7 @@ public class WifiSensorService : ISensorService
 
     public void Connect(string connectionString)
     {
-        // Format: "esp32-balance.local:8888" or "192.168.1.50:8888" or "esp32-balance.local"
+        // Format: "127.0.0.1:8888" or "192.168.1.50:8888" or "127.0.0.1"
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
             var parts = connectionString.Split(':');
@@ -52,7 +52,7 @@ public class WifiSensorService : ISensorService
         {
             try
             {
-                StatusChanged?.Invoke($"[WiFi] Đang kết nối {Host}:{Port}...");
+                StatusChanged?.Invoke($"[TCP] Đang kết nối {Host}:{Port}...");
                 var client = new TcpClient();
                 
                 // Connect with 5s timeout
@@ -63,7 +63,7 @@ public class WifiSensorService : ISensorService
                 if (completedTask == timeoutTask)
                 {
                     client.Close();
-                    StatusChanged?.Invoke($"[WiFi] Hết thời gian chờ kết nối ({Host}:{Port})");
+                    StatusChanged?.Invoke($"[TCP] Hết thời gian chờ kết nối ({Host}:{Port})");
                     return;
                 }
 
@@ -73,14 +73,14 @@ public class WifiSensorService : ISensorService
                 _reader = reader;
 
                 // Report before reading, so a later "Mất kết nối" is never overwritten
-                StatusChanged?.Invoke($"[WiFi] Đã kết nối ({Host}:{Port})");
+                StatusChanged?.Invoke($"[TCP] Đã kết nối ({Host}:{Port})");
 
                 new Thread(() => ReadStream(client, reader)) { IsBackground = true }.Start();
             }
             catch (Exception ex)
             {
-                StatusChanged?.Invoke($"[WiFi] Lỗi kết nối: {ex.Message}");
-                Disconnect();
+                CloseConnection();
+                StatusChanged?.Invoke($"[TCP] Lỗi kết nối: {ex.Message}");
             }
         });
     }
@@ -88,7 +88,7 @@ public class WifiSensorService : ISensorService
     public void Disconnect()
     {
         CloseConnection();
-        StatusChanged?.Invoke("[WiFi] Đã ngắt kết nối");
+        StatusChanged?.Invoke("[TCP] Đã ngắt kết nối");
     }
 
     private void CloseConnection()
@@ -101,7 +101,7 @@ public class WifiSensorService : ISensorService
 
     public async Task<bool> ScanAndConnectAsync()
     {
-        StatusChanged?.Invoke($"[WiFi] Đang tìm kiếm thiết bị tại {Host}:{Port}...");
+        StatusChanged?.Invoke($"[TCP] Đang tìm kiếm thiết bị tại {Host}:{Port}...");
         try
         {
             using var testClient = new TcpClient();
@@ -109,6 +109,7 @@ public class WifiSensorService : ISensorService
             var timeoutTask = Task.Delay(3000);
             if (await Task.WhenAny(connectTask, timeoutTask) == connectTask)
             {
+                await connectTask; // Throws if the connection was refused
                 testClient.Close();
                 Connect(Host, Port);
                 return true;
@@ -116,7 +117,7 @@ public class WifiSensorService : ISensorService
         }
         catch { }
 
-        StatusChanged?.Invoke("[WiFi] Không tìm thấy thiết bị qua WiFi");
+        StatusChanged?.Invoke("[TCP] Không tìm thấy thiết bị qua TCP");
         return false;
     }
 
@@ -146,7 +147,7 @@ public class WifiSensorService : ISensorService
         if (ReferenceEquals(_tcpClient, client))
         {
             CloseConnection();
-            StatusChanged?.Invoke("[WiFi] Mất kết nối");
+            StatusChanged?.Invoke("[TCP] Mất kết nối");
         }
     }
 
