@@ -27,7 +27,7 @@ public interface ISensorService
 
     void ToggleSimulation(bool enable); // New method
 
-    void Connect(string connectionString); // COM port or "WIFI"
+    void Connect(string connectionString); // COM port, or "host:port" for TCP
     Task<bool> ScanAndConnectAsync(); // Auto-detect
     void Disconnect();
     void StartReading();

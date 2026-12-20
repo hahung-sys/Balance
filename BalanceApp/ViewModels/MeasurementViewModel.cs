@@ -29,12 +29,12 @@ public partial class MeasurementViewModel : ViewModelBase
 
     // 0: TCP (giả lập), 1: Serial (COM), 2: Cả hai
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWifiModeActive))]
-    [NotifyPropertyChangedFor(nameof(IsBluetoothModeActive))]
+    [NotifyPropertyChangedFor(nameof(IsTcpModeActive))]
+    [NotifyPropertyChangedFor(nameof(IsSerialModeActive))]
     private int _selectedModeIndex = 0; // Mặc định là TCP (giả lập)
 
-    public bool IsWifiModeActive => SelectedModeIndex == 0 || SelectedModeIndex == 2;
-    public bool IsBluetoothModeActive => SelectedModeIndex == 1 || SelectedModeIndex == 2;
+    public bool IsTcpModeActive => SelectedModeIndex == 0 || SelectedModeIndex == 2;
+    public bool IsSerialModeActive => SelectedModeIndex == 1 || SelectedModeIndex == 2;
 
     partial void OnSelectedModeIndexChanged(int value)
     {
@@ -42,10 +42,10 @@ public partial class MeasurementViewModel : ViewModelBase
         {
             DualService.Mode = value switch
             {
-                0 => ConnectionChannelMode.Wifi,
-                1 => ConnectionChannelMode.Bluetooth,
+                0 => ConnectionChannelMode.Tcp,
+                1 => ConnectionChannelMode.Serial,
                 2 => ConnectionChannelMode.Both,
-                _ => ConnectionChannelMode.Wifi
+                _ => ConnectionChannelMode.Tcp
             };
         }
         UpdateConnectionFlags();
@@ -53,16 +53,16 @@ public partial class MeasurementViewModel : ViewModelBase
 
     // TCP settings & status
     [ObservableProperty]
-    private string _wifiHost = "127.0.0.1";
+    private string _tcpHost = "127.0.0.1";
 
     [ObservableProperty]
-    private int _wifiPort = 8888;
+    private int _tcpPort = 8888;
 
     [ObservableProperty]
-    private bool _isWifiConnected;
+    private bool _isTcpConnected;
 
     [ObservableProperty]
-    private string _wifiStatus = "Chưa kết nối";
+    private string _tcpStatus = "Chưa kết nối";
 
     // Serial (COM) settings & status
     [ObservableProperty]
@@ -72,10 +72,10 @@ public partial class MeasurementViewModel : ViewModelBase
     private string? _selectedPort;
 
     [ObservableProperty]
-    private bool _isBluetoothConnected;
+    private bool _isSerialConnected;
 
     [ObservableProperty]
-    private string _bluetoothStatus = "Chưa kết nối";
+    private string _serialStatus = "Chưa kết nối";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionButtonText))]
@@ -85,8 +85,8 @@ public partial class MeasurementViewModel : ViewModelBase
     private bool _isMeasuring;
 
     public string ConnectionButtonText => IsConnected ? "Ngắt Kết Nối" : "Kết Nối";
-    public string WifiButtonText => IsWifiConnected ? "Ngắt TCP" : "Nối TCP";
-    public string BluetoothButtonText => IsBluetoothConnected ? "Ngắt COM" : "Nối COM";
+    public string TcpButtonText => IsTcpConnected ? "Ngắt TCP" : "Nối TCP";
+    public string SerialButtonText => IsSerialConnected ? "Ngắt COM" : "Nối COM";
     
     [ObservableProperty]
     private string _actionButtonText = "BẮT ĐẦU ĐO";
@@ -94,7 +94,9 @@ public partial class MeasurementViewModel : ViewModelBase
     [ObservableProperty]
     private bool _canStart = true; // Button enabled state
 
-    private List<TestSample> _currentSamples = new();
+    // Written by the sensor reader thread, read and cleared on the UI thread.
+    private readonly List<TestSample> _currentSamples = new();
+    private readonly object _samplesLock = new();
 
     // Firmware sends one packet every 200 ms (UPDATE_MS)
     private const double NominalSampleIntervalMs = 200;
@@ -119,28 +121,39 @@ public partial class MeasurementViewModel : ViewModelBase
         Task.Run(async () => await ScanDevices());
     }
 
+    // Sensor services raise events on their reader threads; bound properties
+    // must only change on the UI thread.
     private void UpdateConnectionFlags()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(UpdateConnectionFlags);
+            return;
+        }
+
         if (DualService != null)
         {
-            IsWifiConnected = DualService.IsWifiConnected;
-            IsBluetoothConnected = DualService.IsBluetoothConnected;
-            WifiStatus = DualService.WifiStatus;
-            BluetoothStatus = DualService.BluetoothStatus;
+            IsTcpConnected = DualService.IsTcpConnected;
+            IsSerialConnected = DualService.IsSerialConnected;
+            TcpStatus = DualService.TcpStatus;
+            SerialStatus = DualService.SerialStatus;
             IsConnected = DualService.IsConnected;
         }
         else
         {
             IsConnected = _sensorService.IsConnected;
         }
-        OnPropertyChanged(nameof(WifiButtonText));
-        OnPropertyChanged(nameof(BluetoothButtonText));
+        OnPropertyChanged(nameof(TcpButtonText));
+        OnPropertyChanged(nameof(SerialButtonText));
     }
 
     private void OnStatusChanged(string status)
     {
-        ConnectionStatus = status;
-        UpdateConnectionFlags();
+        Dispatcher.UIThread.Post(() =>
+        {
+            ConnectionStatus = status;
+            UpdateConnectionFlags();
+        });
     }
 
     [RelayCommand]
@@ -148,8 +161,8 @@ public partial class MeasurementViewModel : ViewModelBase
     {
         if (DualService != null)
         {
-            DualService.WifiService.Host = WifiHost;
-            DualService.WifiService.Port = WifiPort;
+            DualService.TcpService.Host = TcpHost;
+            DualService.TcpService.Port = TcpPort;
         }
 
         await _sensorService.ScanAndConnectAsync();
@@ -166,17 +179,17 @@ public partial class MeasurementViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleWifiConnection()
+    private void ToggleTcpConnection()
     {
         if (DualService != null)
         {
-            if (DualService.IsWifiConnected)
+            if (DualService.IsTcpConnected)
             {
-                DualService.DisconnectWifi();
+                DualService.DisconnectTcp();
             }
             else
             {
-                DualService.ConnectWifi(WifiHost, WifiPort);
+                DualService.ConnectTcp(TcpHost, TcpPort);
             }
         }
         else if (IsConnected)
@@ -185,25 +198,25 @@ public partial class MeasurementViewModel : ViewModelBase
         }
         else
         {
-            _sensorService.Connect($"{WifiHost}:{WifiPort}");
+            _sensorService.Connect($"{TcpHost}:{TcpPort}");
         }
         UpdateConnectionFlags();
     }
 
     [RelayCommand]
-    private void ToggleBluetoothConnection()
+    private void ToggleSerialConnection()
     {
         if (string.IsNullOrEmpty(SelectedPort)) return;
 
         if (DualService != null)
         {
-            if (DualService.IsBluetoothConnected)
+            if (DualService.IsSerialConnected)
             {
-                DualService.DisconnectBluetooth();
+                DualService.DisconnectSerial();
             }
             else
             {
-                DualService.ConnectBluetooth(SelectedPort);
+                DualService.ConnectSerial(SelectedPort);
             }
         }
         else if (IsConnected)
@@ -230,19 +243,19 @@ public partial class MeasurementViewModel : ViewModelBase
         {
             if (DualService != null)
             {
-                if (IsWifiModeActive)
+                if (IsTcpModeActive)
                 {
-                    DualService.ConnectWifi(WifiHost, WifiPort);
+                    DualService.ConnectTcp(TcpHost, TcpPort);
                 }
-                if (IsBluetoothModeActive && !string.IsNullOrEmpty(SelectedPort))
+                if (IsSerialModeActive && !string.IsNullOrEmpty(SelectedPort))
                 {
-                    DualService.ConnectBluetooth(SelectedPort);
+                    DualService.ConnectSerial(SelectedPort);
                 }
             }
             else
             {
-                if (IsWifiModeActive)
-                    _sensorService.Connect($"{WifiHost}:{WifiPort}");
+                if (IsTcpModeActive)
+                    _sensorService.Connect($"{TcpHost}:{TcpPort}");
                 else if (!string.IsNullOrEmpty(SelectedPort))
                     _sensorService.Connect(SelectedPort);
             }
@@ -273,8 +286,10 @@ public partial class MeasurementViewModel : ViewModelBase
         UpdateGraphAction?.Invoke(data);
 
         // Record Data
-        if (IsMeasuring)
+        lock (_samplesLock)
         {
+            if (!IsMeasuring) return;
+
             _elapsedMs = NextElapsedMs(data.Timestamp);
             _lastSampleTimestamp = data.Timestamp;
 
@@ -294,7 +309,7 @@ public partial class MeasurementViewModel : ViewModelBase
 
     // Time since the first sample, taken from the device clock ("ts", in ms).
     // "ts" can jump when the device reboots, millis() wraps or the source changes;
-    // use the nominal interval for that step.
+    // use the nominal interval for that step. Call with _samplesLock held.
     private double NextElapsedMs(long timestamp)
     {
         if (_currentSamples.Count == 0) return 0;
@@ -328,9 +343,13 @@ public partial class MeasurementViewModel : ViewModelBase
              return;
         }
 
-        // Clear before recording starts: samples arrive on the reader thread
-        _currentSamples.Clear();
-        IsMeasuring = true;
+        // Samples arrive on the reader thread
+        lock (_samplesLock)
+        {
+            _currentSamples.Clear();
+            _elapsedMs = 0;
+            IsMeasuring = true;
+        }
         
         // Notify View to clear graph
         UpdateGraphAction?.Invoke(null!); 
@@ -340,19 +359,25 @@ public partial class MeasurementViewModel : ViewModelBase
 
     private async Task StopMeasurement()
     {
-        IsMeasuring = false;
+        List<TestSample> samples;
+        lock (_samplesLock)
+        {
+            IsMeasuring = false;
+            samples = new List<TestSample>(_currentSamples);
+            _currentSamples.Clear();
+        }
         ActionButtonText = "ĐANG LƯU...";
         
         try 
         {
-            // Create Session
+            // Create Session (BMI is filled in by TestSessionService)
             var session = new TestSession
             {
                 PatientId = CurrentPatient!.PatientId,
                 TestDate = DateTime.Now,
-                MeanX = _currentSamples.Count > 0 ? _currentSamples.Average(s => s.X) : 0,
-                MeanY = _currentSamples.Count > 0 ? _currentSamples.Average(s => s.Y) : 0,
-                TestSamples = new List<TestSample>(_currentSamples), // Copy buffer
+                MeanX = samples.Count > 0 ? samples.Average(s => s.X) : 0,
+                MeanY = samples.Count > 0 ? samples.Average(s => s.Y) : 0,
+                TestSamples = samples,
                 Notes = $"Lưu lúc {DateTime.Now:HH:mm:ss}"
             };
 
