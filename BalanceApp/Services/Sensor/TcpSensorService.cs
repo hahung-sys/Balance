@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace BalanceApp.Services.Sensor;
 
-public class WifiSensorService : ISensorService
+public class TcpSensorService : ISensorService
 {
     private TcpClient? _tcpClient;
     private StreamReader? _reader;
@@ -93,10 +93,15 @@ public class WifiSensorService : ISensorService
 
     private void CloseConnection()
     {
-        try { _reader?.Dispose(); } catch { }
-        try { _tcpClient?.Close(); _tcpClient?.Dispose(); } catch { }
+        // Clear the fields before closing, so the reader thread that fails on the
+        // closed socket sees it is no longer current and does not report "Mất kết nối".
+        var reader = _reader;
+        var client = _tcpClient;
         _reader = null;
         _tcpClient = null;
+
+        try { reader?.Dispose(); } catch { }
+        try { client?.Close(); client?.Dispose(); } catch { }
     }
 
     public async Task<bool> ScanAndConnectAsync()

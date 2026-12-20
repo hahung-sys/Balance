@@ -8,3 +8,6 @@
 *.cache
 *.editorconfig
 *.sln
+# Build logs
+*.log
+build_errors.txt

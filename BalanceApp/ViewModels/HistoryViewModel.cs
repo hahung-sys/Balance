@@ -82,7 +82,29 @@ public partial class HistoryViewModel : ViewModelBase
     {
         if (value != null)
         {
-            SessionSelected?.Invoke(value);
+            _ = LoadSamplesAndShowAsync(value);
+        }
+    }
+
+    // The session list is loaded without samples; fetch them when a session is picked.
+    private async Task LoadSamplesAndShowAsync(TestSession session)
+    {
+        try
+        {
+            if (session.TestSamples.Count == 0)
+            {
+                session.TestSamples = await _sessionService.GetSamplesAsync(session.SessionId);
+            }
+
+            // Ignore if the user picked another session while this one was loading
+            if (SelectedSession == session)
+            {
+                SessionSelected?.Invoke(session);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error loading samples: " + ex.Message);
         }
     }
 }

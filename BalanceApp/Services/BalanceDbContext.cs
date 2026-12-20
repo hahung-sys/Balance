@@ -13,10 +13,9 @@ namespace BalanceApp.Services
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            // Use SQL Server Express instance as requested
-            // Use SQLite for Linux compatibility
+            // SQLite file in the working directory; the schema is created by
+            // DataSeeder via EnsureCreated (the project has no EF migrations).
             optionsBuilder.UseSqlite("Data Source=BalanceApp.db");
-            // optionsBuilder.UseSqlServer("Server=.\\SQLEXPRESS;Database=BalanceAppDB_v2;Trusted_Connection=True;TrustServerCertificate=True;");
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

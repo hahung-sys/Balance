@@ -75,8 +75,8 @@
                    <!-- Status Badges -->
                    <StackPanel Spacing="3" VerticalAlignment="Center" Margin="4,0">
                        <!-- TCP Status Indicator -->
-                       <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsWifiModeActive}">
-                           <Border Width="8" Height="8" CornerRadius="4" Classes.connected="{Binding IsWifiConnected}">
+                       <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsTcpModeActive}">
+                           <Border Width="8" Height="8" CornerRadius="4" Classes.connected="{Binding IsTcpConnected}">
                                <Border.Styles>
                                    <Style Selector="Border">
                                        <Setter Property="Background" Value="#F44336"/> 
@@ -87,12 +87,12 @@
                                </Border.Styles>
                            </Border>
                            <TextBlock Text="TCP:" FontSize="11" FontWeight="SemiBold" Foreground="#666"/>
-                           <TextBlock Text="{Binding WifiStatus}" FontSize="11" Foreground="#444" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
+                           <TextBlock Text="{Binding TcpStatus}" FontSize="11" Foreground="#444" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
                        </StackPanel>
 
                        <!-- Serial (COM) Status Indicator -->
-                       <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsBluetoothModeActive}">
-                           <Border Width="8" Height="8" CornerRadius="4" Classes.connected="{Binding IsBluetoothConnected}">
+                       <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsSerialModeActive}">
+                           <Border Width="8" Height="8" CornerRadius="4" Classes.connected="{Binding IsSerialConnected}">
                                <Border.Styles>
                                    <Style Selector="Border">
                                        <Setter Property="Background" Value="#F44336"/> 
@@ -103,7 +103,7 @@
                                </Border.Styles>
                            </Border>
                            <TextBlock Text="COM:" FontSize="11" FontWeight="SemiBold" Foreground="#666"/>
-                           <TextBlock Text="{Binding BluetoothStatus}" FontSize="11" Foreground="#444" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
+                           <TextBlock Text="{Binding SerialStatus}" FontSize="11" Foreground="#444" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
                        </StackPanel>
                    </StackPanel>
 
@@ -125,15 +125,15 @@
                                        
                                        <!-- TCP Section -->
                                        <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6" Padding="10" Background="#FAFAFA"
-                                               IsVisible="{Binding IsWifiModeActive}">
+                                               IsVisible="{Binding IsTcpModeActive}">
                                            <StackPanel Spacing="8">
                                                <TextBlock Text="🌐 Cấu Hình TCP (giả lập)" FontWeight="Medium" FontSize="12"/>
                                                <Grid ColumnDefinitions="*, Auto" Margin="0,2">
-                                                   <TextBox Text="{Binding WifiHost}" Watermark="127.0.0.1" FontSize="12" Margin="0,0,6,0"/>
-                                                   <TextBox Grid.Column="1" Text="{Binding WifiPort}" Watermark="Port" Width="60" FontSize="12"/>
+                                                   <TextBox Text="{Binding TcpHost}" Watermark="127.0.0.1" FontSize="12" Margin="0,0,6,0"/>
+                                                   <TextBox Grid.Column="1" Text="{Binding TcpPort}" Watermark="Port" Width="60" FontSize="12"/>
                                                </Grid>
-                                               <Button Command="{Binding ToggleWifiConnectionCommand}"
-                                                       Content="{Binding WifiButtonText}"
+                                               <Button Command="{Binding ToggleTcpConnectionCommand}"
+                                                       Content="{Binding TcpButtonText}"
                                                        HorizontalAlignment="Stretch"
                                                        HorizontalContentAlignment="Center"
                                                        FontSize="11" Padding="6"/>
@@ -142,7 +142,7 @@
 
                                        <!-- Serial (COM) Section -->
                                        <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6" Padding="10" Background="#FAFAFA"
-                                               IsVisible="{Binding IsBluetoothModeActive}">
+                                               IsVisible="{Binding IsSerialModeActive}">
                                            <StackPanel Spacing="8">
                                                <TextBlock Text="🔌 Cấu Hình Serial (COM)" FontWeight="Medium" FontSize="12"/>
                                                <Grid ColumnDefinitions="*, Auto" Margin="0,2">
@@ -152,8 +152,8 @@
                                                        <icons:MaterialIcon Kind="Refresh" Width="14" Height="14"/>
                                                    </Button>
                                                </Grid>
-                                               <Button Command="{Binding ToggleBluetoothConnectionCommand}"
-                                                       Content="{Binding BluetoothButtonText}"
+                                               <Button Command="{Binding ToggleSerialConnectionCommand}"
+                                                       Content="{Binding SerialButtonText}"
                                                        HorizontalAlignment="Stretch"
                                                        HorizontalContentAlignment="Center"
                                                        FontSize="11" Padding="6"/>

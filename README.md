@@ -25,9 +25,9 @@ Hệ thống được chia thành 2 phần chính:
 - **Framework**: .NET 9.0 + Avalonia UI (Cross-platform GUI).
 - **Kiến trúc code**: MVVM (Model-View-ViewModel) với `CommunityToolkit.Mvvm`.
 - **Thư viện vẽ đồ thị**: `ScottPlot` (vẽ biểu đồ tâm áp lực COP theo thời gian thực).
-- **Database**: SQLite qua `Microsoft.EntityFrameworkCore` (EF Core).
+- **Database**: SQLite qua `Microsoft.EntityFrameworkCore` (EF Core). Schema tạo bằng `EnsureCreated`, không dùng migration.
 - **Hoạt động**:
-  - **Kết nối đa kênh**: `DualSensorService.cs` quản lý linh hoạt giữa `WifiSensorService.cs` (kết nối TCP Socket, dùng với `tools/fake_sensor.py`) và `SerialSensorService.cs` (kết nối COM Port). Hỗ trợ chọn chế độ **TCP (giả lập)**, **Serial (COM)**, hoặc **chạy đồng thời cả 2 kênh (Dual-link)** kèm cơ chế khử trùng lặp dữ liệu theo timestamp.
+  - **Kết nối đa kênh**: `DualSensorService.cs` quản lý linh hoạt giữa `TcpSensorService.cs` (kết nối TCP Socket, dùng với `tools/fake_sensor.py`) và `SerialSensorService.cs` (kết nối COM Port). Hỗ trợ chọn chế độ **TCP (giả lập)**, **Serial (COM)**, hoặc **chạy đồng thời cả 2 kênh (Dual-link)** kèm cơ chế khử trùng lặp dữ liệu theo timestamp.
   - **Xử lý luồng dữ liệu (Real-time)**: Dữ liệu bay vào được đẩy lên `MeasurementViewModel.cs`, từ đó kích hoạt view (`MeasurementView.axaml.cs`) thông qua `UpdateGraphAction` để vẽ quỹ đạo điểm COP dời đổi trên biểu đồ ScottPlot dạng Scatter.
   - **Lưu trữ**: Khi bấm "BẮT ĐẦU ĐO", app bắt đầu đệm dữ liệu vào RAM. Khi bấm "DỪNG ĐO", app dùng `TestSessionService.cs` gom các mẫu đo lại và chèn vào Database (vào bảng `TestSessions` và `TestSamples`).
 
@@ -46,17 +46,17 @@ Balance/
 │   └── README.md            // Đấu dây, nạp, hiệu chuẩn, xử lý sự cố
 ├── tools/
 │   └── fake_sensor.py       // TCP server giả lập cảm biến để test app
-├── database_creation.sql    // Script SQL thô tạo database (Tham khảo)
 ├── BalanceApp/              // Mã nguồn C# Avalonia UI App
 │   ├── Assets/              // Hình ảnh, icon (logo, v.v..)
 │   ├── Models/              // Định nghĩa các bảng Database (Patient, TestSession, TestSample, User)
-│   ├── Migrations/          // Chứa các file Migration của EF Core (Tạo/Cập nhật DB)
 │   ├── Services/
 │   │   ├── BalanceDbContext.cs       // Cấu hình Database SQLite
 │   │   ├── PatientService.cs         // Thao tác DB (CRUD) với Bệnh nhân
 │   │   ├── TestSessionService.cs     // Thao tác DB để lưu lịch sử Đo
 │   │   └── Sensor/
 │   │       ├── ISensorService.cs     // Interface quy chuẩn cảm biến
+│   │       ├── DualSensorService.cs  // Gộp kênh TCP và COM, khử trùng lặp theo ts
+│   │       ├── TcpSensorService.cs   // Đọc JSON qua TCP (dùng với tools/fake_sensor.py)
 │   │       └── SerialSensorService.cs // Code đọc Serial COM (JSON) từ STM32
 │   ├── ViewModels/          // Chứa Logic cho giao diện (MVVM)
 │   │   ├── MainViewModel.cs          // Điều hướng chính
@@ -73,7 +73,7 @@ Balance/
 Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framework):
 1. **Users**: Lưu thông tin bác sĩ / người quản trị (Đăng nhập).
 2. **Patients**: Lưu thông tin người dùng / bệnh nhân (Mã y tế, Tên, Tuổi, Cân nặng...).
-3. **TestSessions**: Ghi nhận một "phiên đo" (Thời gian đo, thuộc bệnh nhân nào, giá trị X/Y trung bình, ghi chú).
+3. **TestSessions**: Ghi nhận một "phiên đo" (Thời gian đo, thuộc bệnh nhân nào, giá trị X/Y trung bình, BMI lúc đo, ghi chú). BMI tính từ chiều cao (cm) và cân nặng (kg) của bệnh nhân; thiếu một trong hai thì BMI = 0.
 4. **TestSamples**: Chi tiết từng điểm lấy mẫu trong lúc đo đạc (khoảng 200ms mỗi mẫu, theo chu kỳ gửi của firmware) của một `TestSession`. Chứa lực `F1, F2, F3, F4` và tung độ/hoành độ `X, Y`.
 
 ---
@@ -100,7 +100,8 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
    dotnet build
    dotnet run
    ```
-4. Database sẽ tự động sinh file `balance_app.db` ở thư mục chạy (nhờ `DataSeeder.cs` và `EnsureCreated`).
+4. Database sẽ tự động sinh file `BalanceApp.db` ở thư mục chạy (nhờ `DataSeeder.cs` và `EnsureCreated`).
+   `EnsureCreated` không cập nhật schema của file đã có: khi đổi model, xóa `BalanceApp.db` để tạo lại (mất dữ liệu cũ), hoặc chuyển sang EF Core migrations.
 
 ### 4.3. Test app khi chưa có phần cứng (server giả)
 1. Yêu cầu Python 3. Mở terminal tại thư mục gốc của repo:
@@ -117,14 +118,16 @@ Các bảng chính trong CSDL SQLite (tạo thông qua Code-First Entity Framewo
 
 **Đã xong:**
 - Thời gian mẫu (`TimestampMs`) được tính theo trường `ts` trong JSON thay vì giả định 20ms mỗi mẫu.
-- `WifiSensorService.cs` phát hiện khi server đóng kết nối, dừng vòng đọc và báo "Mất kết nối".
+- `TcpSensorService.cs` phát hiện khi server đóng kết nối, dừng vòng đọc và báo "Mất kết nối".
+- Danh sách mẫu đang đo được khóa giữa luồng đọc cảm biến và luồng giao diện; trạng thái kết nối được cập nhật trên luồng giao diện.
+- Mỗi thao tác database dùng một `DbContext` riêng. Trang lịch sử chỉ nạp mẫu của phiên đang chọn.
+- Quét cổng COM chạy nền, không làm đơ giao diện.
 
 **Còn lại:**
 
 1. **Hiệu chuẩn cảm biến (Calibration)**:
    Hiện tại, biến `scaleFactor` đang được hardcode trong `stm32/include/board.h` (`46720.0 / 9.81` ...). Người được bàn giao cần làm một hệ thống/menu trên app hoặc tool rời để hiệu chuẩn lại 4 góc tải khi đổi Loadcell mới rồi nạp xuống STM32 và lưu vào Flash.
-2. **Cập nhật giao diện Data Visualization**: Thư viện ScottPlot đang hoạt động tốt. Tuy nhiên trong `MeasurementView.axaml.cs` có setup các buffer `_historyX`, `_activeX`. Nếu đo quá lâu (trên 10 phút) RAM sẽ tăng rất cao, cần tối ưu cơ chế xoay vòng dữ liệu mảng (Circular Buffer) cho biểu đồ.
-3. **Phân quyền người dùng**: Hiện đã có bảng Users ở Database, nhưng App chủ yếu đang bypass login, cần viết View và ViewModel đăng nhập riêng tư. 
+2. **Phân quyền người dùng**: Hiện đã có bảng Users ở Database, nhưng App chủ yếu đang bypass login, cần viết View và ViewModel đăng nhập riêng tư. 
 
 ---
 

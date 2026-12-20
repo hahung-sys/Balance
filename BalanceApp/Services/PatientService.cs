@@ -6,34 +6,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BalanceApp.Services;
 
+// One short-lived DbContext per operation (see TestSessionService).
 public class PatientService
 {
-    private readonly BalanceDbContext _context;
-
-    public PatientService()
-    {
-        _context = new BalanceDbContext();
-    }
-
     public async Task<List<Patient>> GetAllPatientsAsync()
     {
-        return await _context.Patients.AsNoTracking().OrderByDescending(p => p.CreatedAt).ToListAsync();
+        using var context = new BalanceDbContext();
+        return await context.Patients.AsNoTracking().OrderByDescending(p => p.CreatedAt).ToListAsync();
     }
 
     public async Task<Patient> AddPatientAsync(Patient patient)
     {
-        _context.Patients.Add(patient);
-        await _context.SaveChangesAsync();
+        using var context = new BalanceDbContext();
+        context.Patients.Add(patient);
+        await context.SaveChangesAsync();
         return patient;
     }
 
     public async Task DeletePatientAsync(int id)
     {
-        var patient = await _context.Patients.FindAsync(id);
+        using var context = new BalanceDbContext();
+        var patient = await context.Patients.FindAsync(id);
         if (patient != null)
         {
-            _context.Patients.Remove(patient);
-            await _context.SaveChangesAsync();
+            context.Patients.Remove(patient);
+            await context.SaveChangesAsync();
         }
     }
 

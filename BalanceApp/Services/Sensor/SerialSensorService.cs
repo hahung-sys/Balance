@@ -20,7 +20,6 @@ public class SerialSensorService : ISensorService
     
     // Timer for simulation
     private Timer? _simulationTimer;
-    private double _simAngle;
 
     // Update IsConnected to be true if Serial is open OR Simulation is running
     public bool IsConnected => (_serialPort != null && _serialPort.IsOpen) || IsSimulationMode;
@@ -37,7 +36,6 @@ public class SerialSensorService : ISensorService
             Disconnect();
             
             // Start Simulation
-            _simAngle = 0;
             _simX = 0;
             _simY = 0;
             _simulationTimer = new Timer(SimulationTick, null, 0, 20); // 50Hz (20ms)
@@ -102,7 +100,7 @@ public class SerialSensorService : ISensorService
             _serialPort.Open();
 
             _keepReading = true;
-            _readThread = new Thread(ReadPort);
+            _readThread = new Thread(ReadPort) { IsBackground = true };
             _readThread.Start();
 
             StatusChanged?.Invoke($"Đã kết nối {portName}");
@@ -138,7 +136,10 @@ public class SerialSensorService : ISensorService
         StatusChanged?.Invoke("Đã ngắt kết nối");
     }
 
-    public async Task<bool> ScanAndConnectAsync()
+    // Probing each port blocks for up to ~2 s, so run the scan off the UI thread.
+    public Task<bool> ScanAndConnectAsync() => Task.Run(ScanAndConnect);
+
+    private bool ScanAndConnect()
     {
         if (IsSimulationMode) ToggleSimulation(false); // Stop sim before scanning
         
@@ -170,7 +171,7 @@ public class SerialSensorService : ISensorService
                     StatusChanged?.Invoke($"Đã tìm thấy thiết bị tại {port}");
                     
                     _keepReading = true;
-                    _readThread = new Thread(ReadPort);
+                    _readThread = new Thread(ReadPort) { IsBackground = true };
                     _readThread.Start();
                     return true;
                 }
@@ -208,9 +209,9 @@ public class SerialSensorService : ISensorService
                 ParseLine(line);
             }
             catch (TimeoutException) { }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // StatusChanged?.Invoke($"Lỗi đọc: {ex.Message}");
+                // Ignore and retry; the loop exits once the port is closed.
             }
         }
     }

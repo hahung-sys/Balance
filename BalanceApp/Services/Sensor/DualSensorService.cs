@@ -5,57 +5,57 @@ namespace BalanceApp.Services.Sensor;
 
 public enum ConnectionChannelMode
 {
-    Wifi,
-    Bluetooth,
+    Tcp,
+    Serial,
     Both
 }
 
 public class DualSensorService : ISensorService
 {
-    public SerialSensorService BluetoothService { get; }
-    public WifiSensorService WifiService { get; }
+    public SerialSensorService SerialService { get; }
+    public TcpSensorService TcpService { get; }
 
-    public ConnectionChannelMode Mode { get; set; } = ConnectionChannelMode.Wifi;
+    public ConnectionChannelMode Mode { get; set; } = ConnectionChannelMode.Tcp;
 
     public event Action<SensorData>? DataReceived;
     public event Action<string>? StatusChanged;
 
-    public bool IsWifiConnected => WifiService.IsConnected;
-    public bool IsBluetoothConnected => BluetoothService.IsConnected;
+    public bool IsTcpConnected => TcpService.IsConnected;
+    public bool IsSerialConnected => SerialService.IsConnected;
 
     public bool IsConnected => IsSimulationMode || (Mode switch
     {
-        ConnectionChannelMode.Wifi => IsWifiConnected,
-        ConnectionChannelMode.Bluetooth => IsBluetoothConnected,
-        ConnectionChannelMode.Both => IsWifiConnected || IsBluetoothConnected,
+        ConnectionChannelMode.Tcp => IsTcpConnected,
+        ConnectionChannelMode.Serial => IsSerialConnected,
+        ConnectionChannelMode.Both => IsTcpConnected || IsSerialConnected,
         _ => false
     });
 
-    public bool IsSimulationMode => BluetoothService.IsSimulationMode;
+    public bool IsSimulationMode => SerialService.IsSimulationMode;
 
-    public string WifiStatus { get; private set; } = "Chưa kết nối";
-    public string BluetoothStatus { get; private set; } = "Chưa kết nối";
+    public string TcpStatus { get; private set; } = "Chưa kết nối";
+    public string SerialStatus { get; private set; } = "Chưa kết nối";
 
     private long _lastReceivedTimestamp = -1;
     private readonly object _lock = new();
 
     public DualSensorService()
     {
-        BluetoothService = new SerialSensorService();
-        WifiService = new WifiSensorService();
+        SerialService = new SerialSensorService();
+        TcpService = new TcpSensorService();
 
-        BluetoothService.DataReceived += OnDataReceivedFromChannel;
-        WifiService.DataReceived += OnDataReceivedFromChannel;
+        SerialService.DataReceived += OnDataReceivedFromChannel;
+        TcpService.DataReceived += OnDataReceivedFromChannel;
 
-        BluetoothService.StatusChanged += status =>
+        SerialService.StatusChanged += status =>
         {
-            BluetoothStatus = status;
+            SerialStatus = status;
             NotifyStatus();
         };
 
-        WifiService.StatusChanged += status =>
+        TcpService.StatusChanged += status =>
         {
-            WifiStatus = status;
+            TcpStatus = status;
             NotifyStatus();
         };
     }
@@ -79,9 +79,9 @@ public class DualSensorService : ISensorService
     {
         string statusText = Mode switch
         {
-            ConnectionChannelMode.Wifi => WifiStatus,
-            ConnectionChannelMode.Bluetooth => BluetoothStatus,
-            ConnectionChannelMode.Both => $"TCP: {WifiStatus} | COM: {BluetoothStatus}",
+            ConnectionChannelMode.Tcp => TcpStatus,
+            ConnectionChannelMode.Serial => SerialStatus,
+            ConnectionChannelMode.Both => $"TCP: {TcpStatus} | COM: {SerialStatus}",
             _ => "Chưa kết nối"
         };
         StatusChanged?.Invoke(statusText);
@@ -89,7 +89,7 @@ public class DualSensorService : ISensorService
 
     public void ToggleSimulation(bool enable)
     {
-        BluetoothService.ToggleSimulation(enable);
+        SerialService.ToggleSimulation(enable);
         NotifyStatus();
     }
 
@@ -97,56 +97,56 @@ public class DualSensorService : ISensorService
     {
         switch (Mode)
         {
-            case ConnectionChannelMode.Wifi:
-                WifiService.Connect(connectionString);
+            case ConnectionChannelMode.Tcp:
+                TcpService.Connect(connectionString);
                 break;
-            case ConnectionChannelMode.Bluetooth:
-                BluetoothService.Connect(connectionString);
+            case ConnectionChannelMode.Serial:
+                SerialService.Connect(connectionString);
                 break;
             case ConnectionChannelMode.Both:
                 // connectionString may be "host:port;COMx" or use service defaults
                 var parts = connectionString.Split(';');
                 if (parts.Length > 0 && !string.IsNullOrWhiteSpace(parts[0]))
-                    WifiService.Connect(parts[0]);
+                    TcpService.Connect(parts[0]);
                 if (parts.Length > 1 && !string.IsNullOrWhiteSpace(parts[1]))
-                    BluetoothService.Connect(parts[1]);
+                    SerialService.Connect(parts[1]);
                 break;
         }
     }
 
-    public void ConnectWifi(string host, int port)
+    public void ConnectTcp(string host, int port)
     {
-        WifiService.Connect(host, port);
+        TcpService.Connect(host, port);
     }
 
-    public void DisconnectWifi()
+    public void DisconnectTcp()
     {
-        WifiService.Disconnect();
+        TcpService.Disconnect();
     }
 
-    public void ConnectBluetooth(string portName)
+    public void ConnectSerial(string portName)
     {
-        BluetoothService.Connect(portName);
+        SerialService.Connect(portName);
     }
 
-    public void DisconnectBluetooth()
+    public void DisconnectSerial()
     {
-        BluetoothService.Disconnect();
+        SerialService.Disconnect();
     }
 
     public async Task<bool> ScanAndConnectAsync()
     {
         bool success = false;
-        if (Mode == ConnectionChannelMode.Wifi || Mode == ConnectionChannelMode.Both)
+        if (Mode == ConnectionChannelMode.Tcp || Mode == ConnectionChannelMode.Both)
         {
-            bool wifiOk = await WifiService.ScanAndConnectAsync();
-            if (wifiOk) success = true;
+            bool tcpOk = await TcpService.ScanAndConnectAsync();
+            if (tcpOk) success = true;
         }
 
-        if (Mode == ConnectionChannelMode.Bluetooth || Mode == ConnectionChannelMode.Both)
+        if (Mode == ConnectionChannelMode.Serial || Mode == ConnectionChannelMode.Both)
         {
-            bool btOk = await BluetoothService.ScanAndConnectAsync();
-            if (btOk) success = true;
+            bool serialOk = await SerialService.ScanAndConnectAsync();
+            if (serialOk) success = true;
         }
 
         return success;
@@ -154,20 +154,20 @@ public class DualSensorService : ISensorService
 
     public void Disconnect()
     {
-        WifiService.Disconnect();
-        BluetoothService.Disconnect();
+        TcpService.Disconnect();
+        SerialService.Disconnect();
         _lastReceivedTimestamp = -1;
     }
 
     public void StartReading()
     {
-        WifiService.StartReading();
-        BluetoothService.StartReading();
+        TcpService.StartReading();
+        SerialService.StartReading();
     }
 
     public void StopReading()
     {
-        WifiService.StopReading();
-        BluetoothService.StopReading();
+        TcpService.StopReading();
+        SerialService.StopReading();
     }
 }
